@@ -1,4 +1,5 @@
 import { AISLE_ORDER, COUNT_UNITS, UNIT_BASE } from "./shopping.js";
+import { normalizeText } from "./data/ingredients.js";
 
 const MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions";
 const MODEL = "mistral-small-latest";
@@ -10,12 +11,29 @@ const SYSTEM_PROMPT = [
   "Tu es un assistant culinaire francophone.",
   "On te donne le nom d'un plat à cuisiner.",
   'Réponds UNIQUEMENT avec un objet JSON de la forme {"ingredients": [{"name": "...", "qty": <nombre>, "unit": "...", "aisle": "..."}]}, pour 4 personnes.',
+  "Sois concis : 5 à 6 ingrédients maximum, uniquement les indispensables au plat.",
+  "N'inclus jamais l'eau dans la liste (ni « eau tiède », ni eau chaude, ni eau froide).",
+  "N'ajoute du sucre (sucre, cassonade, sucre glace, miel, sirop, confiture, caramel) que si le plat est un dessert.",
   "Unités autorisées : g, kg, ml, cl, l, c. à soupe, c. à café, pièce, gousse, tranche, boîte, paquet, brique, sachet, botte, pincée.",
   "Rayons autorisés : " + AISLE_ORDER.join(", ") + ".",
   "Aucun texte hors du JSON.",
 ].join(" ");
 
-export function parseIngredientSuggestions(text) {
+const SUGAR_WORDS = ["sucre", "cassonade", "vergeoise", "miel", "sirop", "confiture", "gelée", "caramel"];
+const DESSERT_RE = /dessert|gâteau|gateau|tarte|mousse|brioche|cookie|muffin|fondant|compot|panna cotta|tiramisu|glace|sorbet|clafoutis|crêpe|crepe|gaufre|beignet|Charlotte/i;
+
+function isWaterName(name) {
+  return normalizeText(name).split(" ").includes("eau");
+}
+
+function isSugarName(name) {
+  const words = normalizeText(name).split(" ");
+  return words.some((w) =>
+    SUGAR_WORDS.some((s) => w === s || (s.length >= 4 && w.startsWith(s)))
+  );
+}
+
+export function parseIngredientSuggestions(text, { isDessert = false } = {}) {
   if (!text) return [];
   const m = String(text).match(/\[[\s\S]*\]/);
   if (!m) return [];
@@ -32,6 +50,8 @@ export function parseIngredientSuggestions(text) {
     if (!item || typeof item !== "object") continue;
     const name = String(item.name || "").trim();
     if (!name) continue;
+    if (isWaterName(name)) continue; // jamais d'eau (ni « eau tiède »)
+    if (!isDessert && isSugarName(name)) continue; // pas de sucre hors desserts
     const key = name.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
@@ -43,7 +63,7 @@ export function parseIngredientSuggestions(text) {
     if (!VALID_AISLES.has(aisle)) aisle = "Épicerie";
     out.push({ name, qty, unit, aisle });
   }
-  return out.slice(0, 12);
+  return out.slice(0, 6); // concision : 5 à 6 ingrédients max
 }
 
 export async function suggestWithMistral(dishName, apiKey, { timeoutMs = 20000 } = {}) {
@@ -72,7 +92,8 @@ export async function suggestWithMistral(dishName, apiKey, { timeoutMs = 20000 }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     const content = data?.choices?.[0]?.message?.content || "";
-    return parseIngredientSuggestions(content);
+    const isDessert = DESSERT_RE.test(normalizeText(dishName));
+    return parseIngredientSuggestions(content, { isDessert });
   } finally {
     clearTimeout(timer);
   }

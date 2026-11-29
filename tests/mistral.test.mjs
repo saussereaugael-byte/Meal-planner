@@ -38,7 +38,20 @@ test("entrées invalides -> liste vide", () => {
   assert.deepEqual(parseIngredientSuggestions(null), []);
 });
 
-test("la liste est plafonnée à 12 ingrédients", () => {
+test("la liste est plafonnée à 6 ingrédients (concision demandée)", () => {
   const arr = Array.from({ length: 20 }, (_, i) => ({ name: "Ing" + i, qty: 1, unit: "pièce", aisle: "Épicerie" }));
-  assert.equal(parseIngredientSuggestions(JSON.stringify(arr)).length, 12);
+  assert.equal(parseIngredientSuggestions(JSON.stringify(arr)).length, 6);
+});
+
+test("l'eau (et « eau tiède ») est toujours filtrée", () => {
+  const r = parseIngredientSuggestions('[{"name":"Eau tiède","qty":50,"unit":"cl","aisle":"Épicerie"},{"name":"Farine","qty":300,"unit":"g","aisle":"Épicerie"}]');
+  assert.deepEqual(r.map((i) => i.name), ["Farine"]);
+});
+
+test("le sucre est filtré hors desserts, conservé pour un dessert", () => {
+  const input = '[{"name":"Sucre","qty":100,"unit":"g","aisle":"Épicerie"},{"name":"Miel","qty":2,"unit":"c. à soupe","aisle":"Épicerie"},{"name":"Poulet","qty":600,"unit":"g","aisle":"Boucherie"}]';
+  const plat = parseIngredientSuggestions(input); // plat salé par défaut
+  assert.deepEqual(plat.map((i) => i.name), ["Poulet"]);
+  const dessert = parseIngredientSuggestions(input, { isDessert: true });
+  assert.deepEqual(dessert.map((i) => i.name), ["Sucre", "Miel", "Poulet"]);
 });
