@@ -1,6 +1,6 @@
 import { RECIPES } from "./data/recipes.js";
 import { bestLocalDish, suggestIngredients } from "./data/ingredients.js";
-import { suggestDishWithMistral, suggestWithMistral } from "./mistral.js";
+import { recipeStepsWithMistral, suggestDishWithMistral, suggestWithMistral } from "./mistral.js";
 import { marmitonSearchUrl } from "./marmiton.js";
 import {
   AISLE_ORDER,
@@ -42,6 +42,8 @@ function categories() {
 let state = { view: "planning", slots: {}, checked: {}, customRecipes: {}, apiKey: "" };
 let picker = null;
 let recipeSel = null;
+const stepsCache = {};
+let stepsLoading = false;
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -132,6 +134,46 @@ function slotLabels(key) {
   return `${dayLabel} · ${slotLabel}`;
 }
 
+function stepsHtml(key) {
+  if (stepsLoading && recipeSel === key) return `<p class="hint">⏳ Génération des étapes par l'IA…</p>`;
+  const steps = stepsCache[key];
+  if (!steps || steps.length === 0)
+    return `<p class="hint">Générez les étapes de préparation avec l'IA (clé API requise — indicateur API dans « Créer un plat personnalisé »).</p>`;
+  return `<ol class="steps-list">${steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`;
+}
+
+async function runRecipeSteps() {
+  if (!recipeSel || stepsLoading) return;
+  const sel = state.slots[recipeSel];
+  const r = sel && recipeById(sel.recipeId);
+  if (!r) return;
+  const key = recipeSel;
+  if (stepsCache[key]) {
+    render();
+    return;
+  }
+  if (!state.apiKey) {
+    toast("Ajoutez d'abord votre clé API (formulaire « Créer un plat personnalisé », indicateur API)");
+    return;
+  }
+  stepsLoading = true;
+  render();
+  try {
+    const ings = r.ingredients.map((i) => `${i.name} ${i.qty} ${i.unit}`);
+    const steps = await recipeStepsWithMistral(r.name, ings, state.apiKey);
+    if (steps.length > 0) {
+      stepsCache[key] = steps;
+      toast("✨ Étapes générées par Mistral");
+    } else {
+      toast("Aucune étape reçue de l'API");
+    }
+  } catch (e) {
+    toast("API Mistral indisponible");
+  }
+  stepsLoading = false;
+  render();
+}
+
 function renderRecipe() {
   const root = $("#view-recipe");
   const slots = selectedSlots();
@@ -157,6 +199,11 @@ function renderRecipe() {
           <p class="hint">Marmiton ne fournit pas d'API publique : ce bouton ouvre la recherche Marmiton pour « ${esc(r.name)} ».</p>
           <h3 class="ing-title">Ingrédients (${sel.servings} pers.)</h3>
           <ul class="ing-list">${ings}</ul>
+          <div class="steps-head">
+            <h3 class="ing-title">Préparation</h3>
+            <button type="button" class="chip" data-action="recipe-steps">✨ Étapes IA</button>
+          </div>
+          ${stepsHtml(recipeSel)}
         </div>`;
       return;
     }
@@ -720,6 +767,9 @@ document.addEventListener("click", (e) => {
     case "recipe-back":
       recipeSel = null;
       render();
+      break;
+    case "recipe-steps":
+      runRecipeSteps();
       break;
     case "open-slot":
       openPicker(el.dataset.day, el.dataset.slot);

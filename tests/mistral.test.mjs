@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseDishSuggestion, parseIngredientSuggestions } from "../js/mistral.js";
+import { parseDishSuggestion, parseIngredientSuggestions, parseRecipeSteps } from "../js/mistral.js";
 
 test("parse un tableau JSON simple", () => {
   const r = parseIngredientSuggestions('[{"name":"Potimarron","qty":800,"unit":"g","aisle":"Fruits & Légumes"}]');
@@ -57,6 +57,23 @@ test("parseDishSuggestion gère markdown et entrées invalides", () => {
   assert.equal(parseDishSuggestion("pas de json"), null);
   assert.equal(parseDishSuggestion('{"ingredients": []}'), null); // pas de nom
   assert.equal(parseDishSuggestion(""), null);
+});
+
+test("parseRecipeSteps extrait les étapes (clé etapes ou steps)", () => {
+  const r = parseRecipeSteps('{"etapes": ["Éplucher le potimarron", "Faire revenir", "Mixer"]}');
+  assert.deepEqual(r, ["Éplucher le potimarron", "Faire revenir", "Mixer"]);
+  const r2 = parseRecipeSteps('{"steps": ["a", "", "  ", "b"]}');
+  assert.deepEqual(r2, ["a", "b"]);
+});
+
+test("parseRecipeSteps : markdown, plafond 12, entrées invalides", () => {
+  const r = parseRecipeSteps('Texte intro\n```json\n{"etapes": ["x"]}\n```');
+  assert.deepEqual(r, ["x"]);
+  const many = Array.from({ length: 20 }, (_, i) => "étape " + i);
+  assert.equal(parseRecipeSteps(JSON.stringify({ etapes: many })).length, 12);
+  assert.deepEqual(parseRecipeSteps("pas de json"), []);
+  assert.deepEqual(parseRecipeSteps('{"etapes": "non"}'), []);
+  assert.deepEqual(parseRecipeSteps(null), []);
 });
 
 test("l'eau (et « eau tiède ») est toujours filtrée", () => {

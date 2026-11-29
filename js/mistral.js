@@ -130,6 +130,63 @@ export async function suggestDishWithMistral(ingredients, apiKey, { timeoutMs = 
   }
 }
 
+const STEPS_SYSTEM_PROMPT = [
+  "Tu es un chef cuisinier francophone.",
+  "On te donne le nom d'un plat et sa liste d'ingrédients.",
+  'Rédige les étapes de préparation du plat, ordonnées, courtes et actionnables. Réponds UNIQUEMENT avec un objet JSON : {"etapes": ["étape 1", "étape 2", ...]}.',
+  "8 à 12 étapes maximum. Aucun texte hors du JSON.",
+].join(" ");
+
+export function parseRecipeSteps(text) {
+  if (!text) return [];
+  const m = String(text).match(/\{[\s\S]*\}/);
+  if (!m) return [];
+  let obj;
+  try {
+    obj = JSON.parse(m[0]);
+  } catch (e) {
+    return [];
+  }
+  if (!obj || typeof obj !== "object") return [];
+  const arr = Array.isArray(obj.etapes) ? obj.etapes : Array.isArray(obj.steps) ? obj.steps : [];
+  return arr.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 12);
+}
+
+export async function recipeStepsWithMistral(dishName, ingredients, apiKey, { timeoutMs = 30000 } = {}) {
+  if (!apiKey) throw new Error("clé API Mistral manquante");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(MISTRAL_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        temperature: 0.4,
+        max_tokens: 800,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: STEPS_SYSTEM_PROMPT },
+          {
+            role: "user",
+            content: `Plat : ${dishName}\nIngrédients : ${(ingredients || []).join(", ")}`,
+          },
+        ],
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const content = data?.choices?.[0]?.message?.content || "";
+    return parseRecipeSteps(content);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function suggestWithMistral(dishName, apiKey, { timeoutMs = 20000 } = {}) {
   if (!apiKey) throw new Error("clé API Mistral manquante");
   const controller = new AbortController();
