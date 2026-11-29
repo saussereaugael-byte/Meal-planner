@@ -1,6 +1,6 @@
 import { RECIPES } from "./data/recipes.js";
-import { suggestIngredients } from "./data/ingredients.js";
-import { suggestWithMistral } from "./mistral.js";
+import { bestLocalDish, suggestIngredients } from "./data/ingredients.js";
+import { suggestDishWithMistral, suggestWithMistral } from "./mistral.js";
 import {
   AISLE_ORDER,
   COUNT_UNITS,
@@ -340,6 +340,10 @@ function customFormHtml() {
   return `
   <div class="custom-form">
     ${apiRowHtml()}
+    <div class="dish-suggest">
+      <input type="text" data-cf data-field="have" placeholder="Ingrédients dispos (séparés par des virgules) : poulet, riz, citron…" value="${esc(f.have || "")}" autocomplete="off">
+      <button type="button" class="chip" data-action="suggest-dish">🍳 Proposer</button>
+    </div>
     <label class="field"><span>Nom du plat</span>
       <input type="text" data-cf data-field="name" placeholder="Ex. Soupe de potimarron" value="${esc(f.name)}" autocomplete="off">
     </label>
@@ -374,6 +378,50 @@ function maybeAutoSuggest() {
     const c = $("#custom-ings");
     if (c) c.innerHTML = customIngsHtml();
   }
+}
+
+async function runDishSuggest() {
+  if (!picker || picker.view !== "custom" || picker.suggestingDish) return;
+  const raw = (picker.form.have || "")
+    .split(/[,;•\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (raw.length === 0) {
+    toast("Saisissez d'abord un ou plusieurs ingrédients");
+    return;
+  }
+  picker.suggestingDish = true;
+  const btn = document.querySelector('[data-action="suggest-dish"]');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "🍳 Recherche…";
+  }
+  let result = null;
+  if (state.apiKey) {
+    try {
+      result = await suggestDishWithMistral(raw, state.apiKey);
+      if (result && result.name) toast("🍳 Plat proposé par Mistral");
+    } catch (e) {
+      toast("API Mistral indisponible — recherche dans le catalogue local");
+    }
+  }
+  if (!result || !result.name) {
+    const local = bestLocalDish(raw, allRecipes());
+    if (local) {
+      result = { name: local.name, ingredients: null };
+      toast("🍳 Plat trouvé dans le catalogue");
+    }
+  }
+  if (result && result.name) {
+    picker.form.name = result.name;
+    if (result.ingredients && result.ingredients.length > 0) {
+      picker.form.ingredients = result.ingredients;
+    }
+  } else {
+    toast("Aucun plat trouvé pour ces ingrédients");
+  }
+  picker.suggestingDish = false;
+  renderSheet();
 }
 
 function renderSuggestBtn(loading) {
@@ -497,8 +545,11 @@ document.addEventListener("click", (e) => {
       break;
     case "open-custom":
       picker.view = "custom";
-      picker.form = { name: "", time: 30, servings: 4, ingredients: [] };
+      picker.form = { name: "", have: "", time: 30, servings: 4, ingredients: [] };
       renderSheet();
+      break;
+    case "suggest-dish":
+      runDishSuggest();
       break;
     case "clear-api":
       if (confirm("Supprimer la clé API enregistrée sur cet appareil ?")) {

@@ -66,6 +66,70 @@ export function parseIngredientSuggestions(text, { isDessert = false } = {}) {
   return out.slice(0, 6); // concision : 5 à 6 ingrédients max
 }
 
+const DISH_SYSTEM_PROMPT = [
+  "Tu es un assistant culinaire francophone.",
+  "On te donne une liste d'ingrédients disponibles.",
+  'Propose UN plat réalisable principalement avec ces ingrédients. Réponds UNIQUEMENT avec un objet JSON : {"plat": "nom du plat", "ingredients": [{"name": "...", "qty": <nombre>, "unit": "...", "aisle": "..."}]}.',
+  "Ingrédients du plat pour 4 personnes, 5 à 6 maximum, en privilégiant ceux de la liste ; seuls sel, poivre et huile sont autorisés en plus.",
+  "N'inclus jamais l'eau. N'ajoute du sucre que si le plat proposé est un dessert.",
+  "Unités autorisées : g, kg, ml, cl, l, c. à soupe, c. à café, pièce, gousse, tranche, boîte, paquet, brique, sachet, botte, pincée.",
+  "Rayons autorisés : " + AISLE_ORDER.join(", ") + ".",
+  "Aucun texte hors du JSON.",
+].join(" ");
+
+export function parseDishSuggestion(text) {
+  if (!text) return null;
+  const m = String(text).match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  let obj;
+  try {
+    obj = JSON.parse(m[0]);
+  } catch (e) {
+    return null;
+  }
+  if (!obj || typeof obj !== "object") return null;
+  const name = String(obj.plat || obj.dish || obj.name || "").trim();
+  if (!name) return null;
+  const isDessert = DESSERT_RE.test(normalizeText(name));
+  const ingredients = Array.isArray(obj.ingredients)
+    ? parseIngredientSuggestions(JSON.stringify(obj.ingredients), { isDessert })
+    : [];
+  return { name, ingredients };
+}
+
+export async function suggestDishWithMistral(ingredients, apiKey, { timeoutMs = 20000 } = {}) {
+  if (!apiKey) throw new Error("clé API Mistral manquante");
+  if (!Array.isArray(ingredients) || ingredients.length === 0) throw new Error("aucun ingrédient fourni");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(MISTRAL_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        temperature: 0.3,
+        max_tokens: 600,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: DISH_SYSTEM_PROMPT },
+          { role: "user", content: `Ingrédients disponibles : ${ingredients.join(", ")}` },
+        ],
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const content = data?.choices?.[0]?.message?.content || "";
+    return parseDishSuggestion(content);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function suggestWithMistral(dishName, apiKey, { timeoutMs = 20000 } = {}) {
   if (!apiKey) throw new Error("clé API Mistral manquante");
   const controller = new AbortController();

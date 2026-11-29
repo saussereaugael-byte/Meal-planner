@@ -109,3 +109,28 @@ export function suggestIngredients(dishName) {
   }
   return out.slice(0, 8);
 }
+
+export function bestLocalDish(ingredientNames, recipes) {
+  const wanted = (ingredientNames || []).map(normalizeText).filter(Boolean);
+  if (wanted.length === 0) return null;
+  let best = null;
+  let bestScore = 0;
+  for (const r of recipes) {
+    let score = 0;
+    for (const ing of r.ingredients || []) {
+      const n = normalizeText(ing.name);
+      const hit = wanted.some(
+        (w) =>
+          (w.length >= 4 && n.includes(w)) ||
+          (n.length >= 4 && w.includes(n)) ||
+          n.split(" ").some((x) => x.length >= 4 && w.includes(x))
+      );
+      if (hit) score++;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = r;
+    }
+  }
+  return bestScore > 0 ? best : null;
+}

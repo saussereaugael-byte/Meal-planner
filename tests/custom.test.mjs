@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { suggestIngredients, normalizeText } from "../js/data/ingredients.js";
+import { bestLocalDish, normalizeText, suggestIngredients } from "../js/data/ingredients.js";
 import { RECIPES } from "../js/data/recipes.js";
 
 test("la soupe de potimarron est dans le catalogue", () => {
@@ -50,4 +50,17 @@ test("les suggestions ont nom, quantité, unité et rayon valides", () => {
   for (const i of s) {
     assert.ok(i.name && i.qty > 0 && i.unit && i.aisle);
   }
+});
+
+test("bestLocalDish retrouve un plat à partir d'ingrédients saisis", () => {
+  const r = bestLocalDish(["potimarron"], RECIPES);
+  assert.ok(r);
+  assert.equal(r.name, "Soupe de potimarron");
+  const r2 = bestLocalDish(["poulet", "riz"], RECIPES);
+  assert.ok(r2 && /poulet/i.test(r2.name));
+});
+
+test("bestLocalDish renvoie null sans correspondance", () => {
+  assert.equal(bestLocalDish(["ananas", "wasabi"], RECIPES), null);
+  assert.equal(bestLocalDish([], RECIPES), null);
 });

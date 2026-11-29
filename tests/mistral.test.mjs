@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseIngredientSuggestions } from "../js/mistral.js";
+import { parseDishSuggestion, parseIngredientSuggestions } from "../js/mistral.js";
 
 test("parse un tableau JSON simple", () => {
   const r = parseIngredientSuggestions('[{"name":"Potimarron","qty":800,"unit":"g","aisle":"Fruits & Légumes"}]');
@@ -41,6 +41,22 @@ test("entrées invalides -> liste vide", () => {
 test("la liste est plafonnée à 6 ingrédients (concision demandée)", () => {
   const arr = Array.from({ length: 20 }, (_, i) => ({ name: "Ing" + i, qty: 1, unit: "pièce", aisle: "Épicerie" }));
   assert.equal(parseIngredientSuggestions(JSON.stringify(arr)).length, 6);
+});
+
+test("parseDishSuggestion extrait le nom du plat et ses ingrédients", () => {
+  const r = parseDishSuggestion('{"plat":"Poulet rôti au citron","ingredients":[{"name":"Poulet","qty":1,"unit":"pièce","aisle":"Boucherie"},{"name":"Citron","qty":1,"unit":"pièce","aisle":"Fruits & Légumes"},{"name":"Eau tiède","qty":20,"unit":"cl","aisle":"Épicerie"}]}');
+  assert.equal(r.name, "Poulet rôti au citron");
+  assert.equal(r.ingredients.length, 2); // eau tiède filtrée
+  assert.ok(r.ingredients.every((i) => i.name !== "Eau tiède"));
+});
+
+test("parseDishSuggestion gère markdown et entrées invalides", () => {
+  const r = parseDishSuggestion('```json\n{"plat": "Riz cantonais", "ingredients": []}\n```');
+  assert.equal(r.name, "Riz cantonais");
+  assert.deepEqual(r.ingredients, []);
+  assert.equal(parseDishSuggestion("pas de json"), null);
+  assert.equal(parseDishSuggestion('{"ingredients": []}'), null); // pas de nom
+  assert.equal(parseDishSuggestion(""), null);
 });
 
 test("l'eau (et « eau tiède ») est toujours filtrée", () => {

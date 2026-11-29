@@ -407,6 +407,19 @@ body {
   min-width: 0;
 }
 
+.dish-suggest { display: flex; gap: 8px; margin-bottom: 12px; }
+.dish-suggest input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.85rem;
+  background: var(--bg);
+  color: var(--text);
+}
+.dish-suggest .chip { flex-shrink: 0; }
+
 .custom-form .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
 .custom-form .field input {
   padding: 10px 12px;
