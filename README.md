@@ -15,6 +15,12 @@ Application de préparation de repas : choisissez vos plats pour la semaine (mid
 - **Persistance locale** : le planning et les cases cochées sont conservés entre les visites via `localStorage` **et** `IndexedDB` (double stockage : si le navigateur efface l'un à la fermeture, l'autre conserve l'historique).
 - **Installable et hors-ligne** : manifeste PWA + service worker (fonctionne sans réseau après le premier chargement).
 
+## Installer l'app sur l'écran d'accueil
+
+- **Android (Chrome ou Ecosia)** : ouvrir l'URL → menu ⋮ → **« Installer l'application »** (ou bannière d'installation dans la barre d'adresse) → confirmer. L'app s'ouvre en plein écran et fonctionne hors-ligne après la 1ʳᵉ visite.
+- **iPhone (Safari)** : ouvrir l'URL → bouton **Partager** → **« Sur l'écran d'accueil »** → « Ajouter ». Pas de bannière automatique sur iOS : l'ajout est manuel. Une fois ajoutée, les données persistent (sinon iOS peut purger le stockage d'un site non utilisé ~7 jours).
+- Retrait : appui long sur l'icône → « Supprimer ».
+
 ## Lancer l'application
 
 C'est une application web statique, aucune compilation n'est nécessaire :

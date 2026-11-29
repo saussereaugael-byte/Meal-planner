@@ -501,18 +501,34 @@ function toast(msg) {
 async function copyList() {
   const { groups } = counts();
   const text = listToText(groups, state.checked);
-  try {
-    await navigator.clipboard.writeText(text);
-    toast("Liste copiée dans le presse-papiers ✅");
-  } catch (e) {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand("copy");
-    ta.remove();
-    toast("Liste copiée ✅");
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("Liste copiée dans le presse-papiers ✅");
+      return;
+    } catch (e) {
+      /* repli execCommand (iOS Safari ancien) */
+    }
   }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.top = "0";
+  ta.style.left = "0";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  ta.setSelectionRange(0, ta.value.length);
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch (e) {
+    ok = false;
+  }
+  ta.remove();
+  toast(ok ? "Liste copiée ✅" : "Copie auto indisponible — copiez la liste manuellement");
 }
 
 /* ---------- Événements ---------- */

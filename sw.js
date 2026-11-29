@@ -1,4 +1,4 @@
-const CACHE = "menu-semaine-v8";
+const CACHE = "menu-semaine-v9";
 const ASSETS = [
   "./",
   "./index.html",
