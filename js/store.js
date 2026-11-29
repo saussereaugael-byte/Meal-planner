@@ -55,7 +55,7 @@ async function idbWrite(data) {
   });
 }
 
-const EMPTY = { view: "planning", slots: {}, checked: {}, customRecipes: {} };
+const EMPTY = { view: "planning", slots: {}, checked: {}, customRecipes: {}, apiKey: "" };
 
 export async function loadState() {
   const local = readLocal();
@@ -74,6 +74,7 @@ export function saveState(state) {
     slots: state.slots,
     checked: state.checked,
     customRecipes: state.customRecipes || {},
+    apiKey: state.apiKey || "",
   };
   writeLocal(data);
   idbWrite(data).catch(() => {});

@@ -1,5 +1,6 @@
 import { RECIPES } from "./data/recipes.js";
 import { suggestIngredients } from "./data/ingredients.js";
+import { suggestWithMistral } from "./mistral.js";
 import {
   AISLE_ORDER,
   COUNT_UNITS,
@@ -37,7 +38,7 @@ function categories() {
   return ["Toutes", ...new Set(allRecipes().map((r) => r.category))];
 }
 
-let state = { view: "planning", slots: {}, checked: {}, customRecipes: {} };
+let state = { view: "planning", slots: {}, checked: {}, customRecipes: {}, apiKey: "" };
 let picker = null;
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -329,6 +330,9 @@ function customFormHtml() {
     <label class="field"><span>Nom du plat</span>
       <input type="text" data-cf data-field="name" placeholder="Ex. Soupe de potimarron" value="${esc(f.name)}" autocomplete="off">
     </label>
+    <label class="field"><span>Clé API Mistral (optionnel — enregistrée uniquement sur cet appareil, jamais dans le dépôt)</span>
+      <input type="password" data-cf data-field="apiKey" placeholder="${state.apiKey ? "Clé enregistrée ✓ — resaisissez-la pour la modifier" : "sk-… (console.mistral.ai)"}" autocomplete="off">
+    </label>
     <div class="field-row">
       <label class="field"><span>Temps (min)</span>
         <input type="number" min="1" max="600" data-cf data-field="time" value="${esc(f.time)}">
@@ -360,6 +364,40 @@ function maybeAutoSuggest() {
     const c = $("#custom-ings");
     if (c) c.innerHTML = customIngsHtml();
   }
+}
+
+function renderSuggestBtn(loading) {
+  const b = document.querySelector('[data-action="suggest-ings"]');
+  if (b) {
+    b.disabled = loading;
+    b.textContent = loading ? "✨ Suggestion en cours…" : "✨ Suggérer";
+  }
+}
+
+async function runSuggest() {
+  if (!picker || picker.view !== "custom" || picker.suggesting) return;
+  const name = (picker.form.name || "").trim();
+  if (!name) {
+    toast("Indiquez d'abord le nom du plat");
+    return;
+  }
+  picker.suggesting = true;
+  renderSuggestBtn(true);
+  let sugg = [];
+  if (state.apiKey) {
+    try {
+      sugg = await suggestWithMistral(name, state.apiKey);
+      if (sugg.length > 0) toast("✨ Ingrédients suggérés par Mistral");
+    } catch (e) {
+      toast("API Mistral indisponible — repli sur la base locale");
+    }
+  }
+  if (sugg.length === 0) sugg = suggestIngredients(name);
+  picker.form.ingredients = sugg;
+  picker.suggesting = false;
+  renderSuggestBtn(false);
+  const c = $("#custom-ings");
+  if (c) c.innerHTML = customIngsHtml();
 }
 
 function renderSheet() {
@@ -452,15 +490,9 @@ document.addEventListener("click", (e) => {
       picker.form = { name: "", time: 30, servings: 4, ingredients: [] };
       renderSheet();
       break;
-    case "suggest-ings": {
-      const s = suggestIngredients(picker.form.name);
-      if (s.length === 0) toast("Aucun ingrédient connu pour ce nom — saisissez-les manuellement");
-      else {
-        picker.form.ingredients = s;
-        $("#custom-ings").innerHTML = customIngsHtml();
-      }
+    case "suggest-ings":
+      runSuggest();
       break;
-    }
     case "add-ing":
       picker.form.ingredients.push({ name: "", qty: "", unit: "g", aisle: AISLE_ORDER[0] });
       $("#custom-ings").innerHTML = customIngsHtml();
@@ -599,8 +631,13 @@ document.addEventListener("input", (e) => {
     const field = cf.dataset.field;
     const idx = cf.dataset.idx;
     if (idx === undefined) {
-      picker.form[field] = cf.value;
-      if (field === "name") maybeAutoSuggest();
+      if (field === "apiKey") {
+        state.apiKey = cf.value.trim();
+        persist();
+      } else {
+        picker.form[field] = cf.value;
+        if (field === "name") maybeAutoSuggest();
+      }
     } else {
       picker.form.ingredients[Number(idx)][field] = cf.value;
     }
@@ -609,8 +646,19 @@ document.addEventListener("input", (e) => {
 
 document.addEventListener("change", (e) => {
   const cf = e.target.closest("[data-cf]");
-  if (cf && picker && picker.view === "custom" && cf.dataset.idx !== undefined) {
-    picker.form.ingredients[Number(cf.dataset.idx)][cf.dataset.field] = cf.value;
+  if (!cf || !picker || picker.view !== "custom") return;
+  const field = cf.dataset.field;
+  const idx = cf.dataset.idx;
+  if (idx === undefined) {
+    if (field === "apiKey") {
+      state.apiKey = cf.value.trim();
+      persist();
+    } else if (field === "name") {
+      picker.form.name = cf.value;
+      if (state.apiKey) runSuggest();
+    }
+  } else {
+    picker.form.ingredients[Number(idx)][field] = cf.value;
   }
 });
 

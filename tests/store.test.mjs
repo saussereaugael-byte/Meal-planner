@@ -42,6 +42,7 @@ test("loadState sans stockage retourne un état vide propre", async () => {
     slots: {},
     checked: {},
     customRecipes: {},
+    apiKey: "",
   });
 });
 
