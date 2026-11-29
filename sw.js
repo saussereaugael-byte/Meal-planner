@@ -1,4 +1,4 @@
-const CACHE = "menu-semaine-v9";
+const CACHE = "menu-semaine-v10";
 const ASSETS = [
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ const ASSETS = [
   "./js/data/recipes.js",
   "./js/data/ingredients.js",
   "./js/mistral.js",
+  "./js/marmiton.js",
   "./manifest.webmanifest",
   "./icons/icon.svg",
   "./icons/icon-180.png",

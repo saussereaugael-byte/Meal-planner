@@ -1,6 +1,7 @@
 import { RECIPES } from "./data/recipes.js";
 import { bestLocalDish, suggestIngredients } from "./data/ingredients.js";
 import { suggestDishWithMistral, suggestWithMistral } from "./mistral.js";
+import { marmitonSearchUrl } from "./marmiton.js";
 import {
   AISLE_ORDER,
   COUNT_UNITS,
@@ -40,6 +41,7 @@ function categories() {
 
 let state = { view: "planning", slots: {}, checked: {}, customRecipes: {}, apiKey: "" };
 let picker = null;
+let recipeSel = null;
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -117,8 +119,73 @@ function renderNav() {
 function renderView() {
   $("#view-planning").hidden = state.view !== "planning";
   $("#view-shopping").hidden = state.view !== "shopping";
+  $("#view-recipe").hidden = state.view !== "recipe";
   if (state.view === "planning") renderPlanning();
-  else renderShopping();
+  else if (state.view === "shopping") renderShopping();
+  else renderRecipe();
+}
+
+function slotLabels(key) {
+  const [d, s] = key.split("-");
+  const dayLabel = (DAYS.find((x) => x.id === d) || {}).label || d;
+  const slotLabel = (SLOTS.find((x) => x.id === s) || {}).label || s;
+  return `${dayLabel} · ${slotLabel}`;
+}
+
+function renderRecipe() {
+  const root = $("#view-recipe");
+  const slots = selectedSlots();
+  if (recipeSel && !state.slots[recipeSel]) recipeSel = null;
+
+  if (recipeSel) {
+    const sel = state.slots[recipeSel];
+    const r = recipeById(sel.recipeId);
+    if (r) {
+      const scale = sel.servings / r.servings;
+      const ings = r.ingredients
+        .map((i) => {
+          const { qty, base } = toBaseQty(i.qty * scale, i.unit);
+          return `<li><span>${esc(i.name)}</span><span class="ing-qty">${esc(formatQty(qty, base))}</span></li>`;
+        })
+        .join("");
+      root.innerHTML = `
+        <div class="recipe-detail">
+          <button type="button" class="btn ghost" data-action="recipe-back">← Recettes de la semaine</button>
+          <h2>${esc(r.name)}</h2>
+          <p class="detail-meta">${slotLabels(recipeSel)} · ${sel.servings} pers. · ⏱ ${r.time} min${r.custom ? " · Personnalisé" : ""}</p>
+          <a class="btn primary marmiton-btn" href="${marmitonSearchUrl(r.name)}" target="_blank" rel="noopener">🔎 Voir la recette sur Marmiton</a>
+          <p class="hint">Marmiton ne fournit pas d'API publique : ce bouton ouvre la recherche Marmiton pour « ${esc(r.name)} ».</p>
+          <h3 class="ing-title">Ingrédients (${sel.servings} pers.)</h3>
+          <ul class="ing-list">${ings}</ul>
+        </div>`;
+      return;
+    }
+    recipeSel = null;
+  }
+
+  if (slots.length === 0) {
+    root.innerHTML = `
+      <div class="empty">
+        <p class="empty-emoji">📖</p>
+        <p>Aucun plat sélectionné pour le moment.</p>
+        <button class="btn primary" data-action="nav" data-view="planning">Voir le planning</button>
+      </div>`;
+    return;
+  }
+  root.innerHTML = `
+    <p class="hint" style="margin:6px 2px 10px">Plats de la semaine — touchez un plat pour afficher sa recette et la chercher sur Marmiton.</p>
+    <div class="recipe-list">
+    ${slots
+      .map(({ key, recipeId, servings }) => {
+        const r = recipeById(recipeId);
+        if (!r) return "";
+        return `<button type="button" class="recipe-card" data-action="open-recipe" data-key="${key}">
+          <span class="recipe-name">${esc(r.name)}</span>
+          <span class="recipe-meta">${slotLabels(key)} · ${servings} pers. · ⏱ ${r.time} min</span>
+        </button>`;
+      })
+      .join("")}
+    </div>`;
 }
 
 function renderPlanning() {
@@ -640,9 +707,19 @@ document.addEventListener("click", (e) => {
     }
     case "nav":
       state.view = el.dataset.view;
+      if (state.view !== "recipe") recipeSel = null;
       persist();
       render();
       window.scrollTo({ top: 0 });
+      break;
+    case "open-recipe":
+      recipeSel = el.dataset.key;
+      render();
+      window.scrollTo({ top: 0 });
+      break;
+    case "recipe-back":
+      recipeSel = null;
+      render();
       break;
     case "open-slot":
       openPicker(el.dataset.day, el.dataset.slot);
