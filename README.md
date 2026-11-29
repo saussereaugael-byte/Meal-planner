@@ -7,7 +7,7 @@ Application de préparation de repas : choisissez vos plats pour la semaine (mid
 - **Planning hebdomadaire** : 7 jours × 2 créneaux (midi / soir).
 - **Catalogue de 20 plats** avec recherche et filtres par catégorie (volaille, bœuf, poisson, végétarien…), temps de préparation et nombre de portions réglable (les quantités d'ingrédients s'ajustent).
 - **Liste de courses automatique** : les ingrédients de tous les plats sélectionnés sont fusionnés (quantités additionnées, unités normalisées : kg/g, L/ml, cuillères converties), groupés **par rayon** de supermarché, avec cases à cocher, barre de progression et copie dans le presse-papiers.
-- **Persistance locale** (localStorage) : le planning et les cases cochées sont conservés entre les visites.
+- **Persistance locale** : le planning et les cases cochées sont conservés entre les visites via `localStorage` **et** `IndexedDB` (double stockage : si le navigateur efface l'un à la fermeture, l'autre conserve l'historique).
 - **Installable et hors-ligne** : manifeste PWA + service worker (fonctionne sans réseau après le premier chargement).
 
 ## Lancer l'application

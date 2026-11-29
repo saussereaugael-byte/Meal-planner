@@ -25,7 +25,7 @@ const slotKey = (d, s) => `${d}-${s}`;
 const recipesById = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 const CATEGORIES = ["Toutes", ...new Set(RECIPES.map((r) => r.category))];
 
-let state = loadState();
+let state = { view: "planning", slots: {}, checked: {} };
 let picker = null;
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -343,6 +343,15 @@ document.addEventListener("click", (e) => {
   }
 
   switch (action) {
+    case "sheet-close":
+      closePicker();
+      break;
+    case "sheet-back":
+      if (picker) {
+        picker.view = "list";
+        renderSheet();
+      }
+      break;
     case "nav":
       state.view = el.dataset.view;
       persist();
@@ -424,16 +433,13 @@ document.addEventListener("keydown", (e) => {
 });
 
 $("#sheet-backdrop").addEventListener("click", closePicker);
-$("#sheet-close").addEventListener("click", closePicker);
-$("#sheet-back").addEventListener("click", () => {
-  if (picker) {
-    picker.view = "list";
-    renderSheet();
-  }
-});
+window.addEventListener("pagehide", () => saveState(state));
 
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
   navigator.serviceWorker.register("sw.js");
 }
 
-render();
+loadState().then((s) => {
+  state = s;
+  render();
+});
