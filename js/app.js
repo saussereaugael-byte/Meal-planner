@@ -640,7 +640,8 @@ document.addEventListener("click", (e) => {
       }
       break;
     case "pick-recipe": {
-      const r = recipesById[el.dataset.id];
+      const r = recipeById(el.dataset.id);
+      if (!r) break;
       picker.view = "detail";
       picker.recipeId = r.id;
       picker.servings = r.servings;
