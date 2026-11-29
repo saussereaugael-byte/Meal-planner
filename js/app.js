@@ -1,7 +1,6 @@
 import { RECIPES } from "./data/recipes.js";
 import { bestLocalDish, suggestIngredients } from "./data/ingredients.js";
 import { recipeStepsWithMistral, suggestDishWithMistral, suggestWithMistral } from "./mistral.js";
-import { marmitonSearchUrl } from "./marmiton.js";
 import {
   AISLE_ORDER,
   COUNT_UNITS,
@@ -195,8 +194,6 @@ function renderRecipe() {
           <button type="button" class="btn ghost" data-action="recipe-back">← Recettes de la semaine</button>
           <h2>${esc(r.name)}</h2>
           <p class="detail-meta">${slotLabels(recipeSel)} · ${sel.servings} pers. · ⏱ ${r.time} min${r.custom ? " · Personnalisé" : ""}</p>
-          <a class="btn primary marmiton-btn" href="${marmitonSearchUrl(r.name)}" target="_blank" rel="noopener">🔎 Voir la recette sur Marmiton</a>
-          <p class="hint">Marmiton ne fournit pas d'API publique : ce bouton ouvre la recherche Marmiton pour « ${esc(r.name)} ».</p>
           <h3 class="ing-title">Ingrédients (${sel.servings} pers.)</h3>
           <ul class="ing-list">${ings}</ul>
           <div class="steps-head">
@@ -220,7 +217,7 @@ function renderRecipe() {
     return;
   }
   root.innerHTML = `
-    <p class="hint" style="margin:6px 2px 10px">Plats de la semaine — touchez un plat pour afficher sa recette et la chercher sur Marmiton.</p>
+    <p class="hint" style="margin:6px 2px 10px">Plats de la semaine — touchez un plat pour afficher sa recette et ses étapes.</p>
     <div class="recipe-list">
     ${slots
       .map(({ key, recipeId, servings }) => {

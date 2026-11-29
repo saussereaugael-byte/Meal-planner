@@ -459,7 +459,6 @@ body {
 /* ---------- Onglet Recette ---------- */
 
 .recipe-detail h2 { margin: 12px 0 4px; font-size: 1.2rem; }
-.marmiton-btn { display: block; text-align: center; text-decoration: none; margin: 12px 0 4px; }
 .ing-title { margin: 14px 0 6px; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--primary); }
 .steps-head { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
 .steps-head .ing-title { margin: 0; }
