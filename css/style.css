@@ -392,6 +392,21 @@ body {
 
 .create-btn { width: 100%; margin: 10px 0 2px; }
 
+/* Indicateur discret de la clé API : « API ✓ » ou « API ✗ + champ » */
+.api-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.api-ok { color: #2e7d32; font-size: 1.05rem; cursor: pointer; }
+.api-ko { color: #c62828; font-size: 1.05rem; }
+.api-input {
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.85rem;
+  background: var(--bg);
+  color: var(--text);
+  min-width: 0;
+}
+
 .custom-form .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
 .custom-form .field input {
   padding: 10px 12px;

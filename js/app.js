@@ -323,15 +323,25 @@ function customIngsHtml() {
     .join("");
 }
 
+function apiRowHtml() {
+  const ok = !!state.apiKey;
+  return `<div class="api-row" id="api-row">
+    <span class="api-label">API</span>
+    ${
+      ok
+        ? `<span class="api-ok" data-action="clear-api" title="Toucher pour supprimer la clé enregistrée">✓</span>`
+        : `<span class="api-ko">✗</span><input type="password" class="api-input" data-cf data-field="apiKey" placeholder="sk-… (console.mistral.ai)" autocomplete="off">`
+    }
+  </div>`;
+}
+
 function customFormHtml() {
   const f = picker.form;
   return `
   <div class="custom-form">
+    ${apiRowHtml()}
     <label class="field"><span>Nom du plat</span>
       <input type="text" data-cf data-field="name" placeholder="Ex. Soupe de potimarron" value="${esc(f.name)}" autocomplete="off">
-    </label>
-    <label class="field"><span>Clé API Mistral (optionnel — enregistrée uniquement sur cet appareil, jamais dans le dépôt)</span>
-      <input type="password" data-cf data-field="apiKey" placeholder="${state.apiKey ? "Clé enregistrée ✓ — resaisissez-la pour la modifier" : "sk-… (console.mistral.ai)"}" autocomplete="off">
     </label>
     <div class="field-row">
       <label class="field"><span>Temps (min)</span>
@@ -490,6 +500,13 @@ document.addEventListener("click", (e) => {
       picker.form = { name: "", time: 30, servings: 4, ingredients: [] };
       renderSheet();
       break;
+    case "clear-api":
+      if (confirm("Supprimer la clé API enregistrée sur cet appareil ?")) {
+        state.apiKey = "";
+        persist();
+        renderSheet();
+      }
+      break;
     case "suggest-ings":
       runSuggest();
       break;
@@ -632,8 +649,13 @@ document.addEventListener("input", (e) => {
     const idx = cf.dataset.idx;
     if (idx === undefined) {
       if (field === "apiKey") {
-        state.apiKey = cf.value.trim();
-        persist();
+        const v = cf.value.trim();
+        if (v && v !== state.apiKey) {
+          state.apiKey = v;
+          persist();
+          const row = $("#api-row");
+          if (row) row.outerHTML = apiRowHtml();
+        }
       } else {
         picker.form[field] = cf.value;
         if (field === "name") maybeAutoSuggest();
@@ -651,8 +673,13 @@ document.addEventListener("change", (e) => {
   const idx = cf.dataset.idx;
   if (idx === undefined) {
     if (field === "apiKey") {
-      state.apiKey = cf.value.trim();
-      persist();
+      const v = cf.value.trim();
+      if (v) {
+        state.apiKey = v;
+        persist();
+        const row = $("#api-row");
+        if (row) row.outerHTML = apiRowHtml();
+      }
     } else if (field === "name") {
       picker.form.name = cf.value;
       if (state.apiKey) runSuggest();
