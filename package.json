@@ -1,0 +1,11 @@
+{
+  "name": "menu-de-la-semaine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Application mobile : choisir ses plats de la semaine et obtenir la liste de courses associée.",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node --test"
+  }
+}

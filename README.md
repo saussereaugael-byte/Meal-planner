@@ -1,2 +1,69 @@
-# Meal-planner
-Application de préparation de repas 
+# 🍽️ Meal-planner
+
+Application de préparation de repas : choisissez vos plats pour la semaine (midi/soir) et obtenez automatiquement la liste de courses associée. Application web mobile (PWA installable, fonctionne hors-ligne).
+
+## Fonctionnalités
+
+- **Planning hebdomadaire** : 7 jours × 2 créneaux (midi / soir).
+- **Catalogue de 20 plats** avec recherche et filtres par catégorie (volaille, bœuf, poisson, végétarien…), temps de préparation et nombre de portions réglable (les quantités d'ingrédients s'ajustent).
+- **Liste de courses automatique** : les ingrédients de tous les plats sélectionnés sont fusionnés (quantités additionnées, unités normalisées : kg/g, L/ml, cuillères converties), groupés **par rayon** de supermarché, avec cases à cocher, barre de progression et copie dans le presse-papiers.
+- **Persistance locale** (localStorage) : le planning et les cases cochées sont conservés entre les visites.
+- **Installable et hors-ligne** : manifeste PWA + service worker (fonctionne sans réseau après le premier chargement).
+
+## Lancer l'application
+
+C'est une application web statique, aucune compilation n'est nécessaire :
+
+```bash
+cd meal-planner
+npm start          # sert le dossier sur http://localhost:8000
+# ou : python3 -m http.server 8000
+```
+
+Ouvrir ensuite `http://localhost:8000` dans un navigateur. Sur mobile, utiliser « Ajouter à l'écran d'accueil » pour l'installer comme une application. Pour un accès depuis un téléphone sur le même réseau, lancer le serveur sur l'interface locale (`python3 -m http.server 8000 --bind 0.0.0.0`) puis ouvrir l'adresse IP de la machine.
+
+## Tests
+
+```bash
+npm test           # node --test tests/
+```
+
+Les tests couvrent la conversion d'unités, la mise à l'échelle des portions, la fusion des ingrédients, le tri par rayon, le format texte de la liste et l'intégrité de la base de recettes.
+
+## Structure
+
+```
+meal-planner/
+├── index.html                  # page principale
+├── manifest.webmanifest        # PWA (installable)
+├── sw.js                       # service worker (mode hors-ligne)
+├── css/style.css               # styles mobile-first
+├── js/
+│   ├── app.js                  # interface (planning, sélecteur, courses)
+│   ├── shopping.js             # logique pure : agrégation de la liste de courses
+│   ├── store.js                # persistance localStorage
+│   └── data/recipes.js         # catalogue des plats et ingrédients
+├── icons/                      # icônes PWA (SVG + PNG générés)
+├── scripts/make-icons.mjs      # régénère les icônes PNG : node scripts/make-icons.mjs
+└── tests/                      # tests unitaires (node --test)
+```
+
+## Ajouter un plat
+
+Ajouter une entrée dans `js/data/recipes.js` :
+
+```js
+{
+  id: "mon-plat",
+  name: "Nom du plat",
+  category: "Volaille",          // catégorie affichée dans les filtres
+  time: 30,                      // minutes
+  servings: 4,                   // portions de référence
+  ingredients: [
+    { name: "Poulet", qty: 500, unit: "g", aisle: "Boucherie" },
+    // unités : g, kg, ml, cl, l, c. à soupe, c. à café,
+    // pièce, gousse, tranche, boîte, paquet, brique, sachet, botte, pincée
+    // rayons : voir AISLE_ORDER dans js/shopping.js
+  ],
+}
+```
