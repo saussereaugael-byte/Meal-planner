@@ -55,20 +55,26 @@ async function idbWrite(data) {
   });
 }
 
+const EMPTY = { view: "planning", slots: {}, checked: {}, customRecipes: {} };
+
 export async function loadState() {
   const local = readLocal();
-  if (local && local.slots) return { view: "planning", ...local };
+  if (local && local.slots) return { ...EMPTY, ...local };
   try {
     const idb = await idbRead();
-    if (idb && idb.slots) return { view: "planning", ...idb };
+    if (idb && idb.slots) return { ...EMPTY, ...idb };
   } catch (e) {
     /* IndexedDB indisponible : on repart à zéro */
   }
-  return { view: "planning", slots: {}, checked: {} };
+  return { ...EMPTY };
 }
 
 export function saveState(state) {
-  const data = { slots: state.slots, checked: state.checked };
+  const data = {
+    slots: state.slots,
+    checked: state.checked,
+    customRecipes: state.customRecipes || {},
+  };
   writeLocal(data);
   idbWrite(data).catch(() => {});
 }

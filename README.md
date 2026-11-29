@@ -5,7 +5,8 @@ Application de préparation de repas : choisissez vos plats pour la semaine (mid
 ## Fonctionnalités
 
 - **Planning hebdomadaire** : 7 jours × 2 créneaux (midi / soir).
-- **Catalogue de 20 plats** avec recherche et filtres par catégorie (volaille, bœuf, poisson, végétarien…), temps de préparation et nombre de portions réglable (les quantités d'ingrédients s'ajustent).
+- **Catalogue de 21 plats** avec recherche et filtres par catégorie (volaille, bœuf, poisson, végétarien…), temps de préparation et nombre de portions réglable (les quantités d'ingrédients s'ajustent).
+- **Plats personnalisés** : bouton « ＋ Créer un plat personnalisé » dans la sélection — saisissez le nom du plat, les ingrédients sont **suggérés automatiquement** depuis une base locale (`js/data/ingredients.js`, insensible aux accents) puis modifiables (nom, quantité, unité, rayon) ; à l'enregistrement, le plat est **persisté** (localStorage + IndexedDB) et rejoint le catalogue (catégorie « Personnalisé », supprimable depuis sa fiche).
 - **Liste de courses automatique** : les ingrédients de tous les plats sélectionnés sont fusionnés (quantités additionnées, unités normalisées : kg/g, L/ml, cuillères converties), groupés **par rayon** de supermarché, avec cases à cocher, barre de progression et copie dans le presse-papiers.
 - **Persistance locale** : le planning et les cases cochées sont conservés entre les visites via `localStorage` **et** `IndexedDB` (double stockage : si le navigateur efface l'un à la fermeture, l'autre conserve l'historique).
 - **Installable et hors-ligne** : manifeste PWA + service worker (fonctionne sans réseau après le premier chargement).

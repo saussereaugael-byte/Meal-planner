@@ -388,6 +388,45 @@ body {
 .detail-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .detail-actions .btn { flex: 1; min-width: 140px; }
 
+/* ---------- Création d'un plat personnalisé ---------- */
+
+.create-btn { width: 100%; margin: 10px 0 2px; }
+
+.custom-form .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.custom-form .field input {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 0.95rem;
+  background: var(--bg);
+  outline: none;
+  color: var(--text);
+  width: 100%;
+}
+.custom-form .field input:focus { border-color: var(--primary); }
+.field-row { display: flex; gap: 10px; }
+.field-row .field { flex: 1; }
+
+.ings-head { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 8px; }
+.ings-head h3 { margin: 0; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--primary); }
+
+#custom-ings { display: flex; flex-direction: column; gap: 8px; }
+.ing-row { display: grid; grid-template-columns: 1fr 76px 96px 34px; gap: 6px; align-items: center; }
+.ing-row input, .ing-row select {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.85rem;
+  background: var(--bg);
+  color: var(--text);
+  min-width: 0;
+  width: 100%;
+}
+.ing-row .ing-aisle { grid-column: 1 / -1; }
+.del-ing { width: 34px; height: 34px; }
+.add-ing { width: 100%; margin-top: 10px; }
+.hint { color: var(--muted); font-size: 0.8rem; margin: 10px 0 0; }
+
 /* ---------- Toast ---------- */
 
 #toast {

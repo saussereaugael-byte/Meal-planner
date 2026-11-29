@@ -1,5 +1,8 @@
 import { RECIPES } from "./data/recipes.js";
+import { suggestIngredients } from "./data/ingredients.js";
 import {
+  AISLE_ORDER,
+  COUNT_UNITS,
   buildShoppingList,
   formatQty,
   toBaseQty,
@@ -22,10 +25,19 @@ const SLOTS = [
   { id: "soir", label: "Soir" },
 ];
 const slotKey = (d, s) => `${d}-${s}`;
-const recipesById = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
-const CATEGORIES = ["Toutes", ...new Set(RECIPES.map((r) => r.category))];
+const UNIT_OPTIONS = ["g", "kg", "ml", "cl", "l", "c. à soupe", "c. à café", ...COUNT_UNITS];
 
-let state = { view: "planning", slots: {}, checked: {} };
+function allRecipes() {
+  return [...RECIPES, ...Object.values(state.customRecipes || {})];
+}
+function recipeById(id) {
+  return RECIPES.find((r) => r.id === id) || (state.customRecipes || {})[id] || null;
+}
+function categories() {
+  return ["Toutes", ...new Set(allRecipes().map((r) => r.category))];
+}
+
+let state = { view: "planning", slots: {}, checked: {}, customRecipes: {} };
 let picker = null;
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -51,7 +63,10 @@ function selectedSlots() {
 }
 
 function currentGroups() {
-  return buildShoppingList(selectedSlots(), recipesById);
+  return buildShoppingList(
+    selectedSlots(),
+    Object.fromEntries(allRecipes().map((r) => [r.id, r]))
+  );
 }
 
 function counts() {
@@ -111,7 +126,7 @@ function renderPlanning() {
     const slotsHtml = SLOTS.map((s) => {
       const k = slotKey(d.id, s.id);
       const sel = state.slots[k];
-      const r = sel && recipesById[sel.recipeId];
+      const r = sel && recipeById(sel.recipeId);
       return `
         <div class="slot ${r ? "filled" : ""}" data-action="open-slot" data-day="${d.id}" data-slot="${s.id}" role="button" tabindex="0">
           <span class="slot-label">${s.label}</span>
@@ -184,7 +199,7 @@ function renderShopping() {
 
 function openPicker(day, slot) {
   const sel = state.slots[slotKey(day, slot)];
-  const current = sel && recipesById[sel.recipeId];
+  const current = sel && recipeById(sel.recipeId);
   picker = {
     day,
     slot,
@@ -209,7 +224,7 @@ function closePicker() {
 
 function filteredRecipes() {
   const q = picker.search.trim().toLowerCase();
-  return RECIPES.filter(
+  return allRecipes().filter(
     (r) =>
       (picker.category === "Toutes" || r.category === picker.category) &&
       (!q ||
@@ -232,18 +247,19 @@ function recipeListHtml(list) {
 }
 
 function sheetListHtml() {
-  const chips = CATEGORIES.map(
+  const chips = categories().map(
     (c) =>
       `<button class="chip ${picker.category === c ? "active" : ""}" data-action="chip" data-cat="${esc(c)}">${esc(c)}</button>`
   ).join("");
   return `
     <input id="sheet-search" class="search" type="search" placeholder="Rechercher un plat…" value="${esc(picker.search)}">
+    <button type="button" class="btn primary create-btn" data-action="open-custom">＋ Créer un plat personnalisé</button>
     <div class="chips" id="chips">${chips}</div>
     <div class="recipe-list" id="recipe-list">${recipeListHtml(filteredRecipes())}</div>`;
 }
 
 function sheetDetailHtml() {
-  const r = recipesById[picker.recipeId];
+  const r = recipeById(picker.recipeId);
   const scale = picker.servings / r.servings;
   const ings = r.ingredients
     .map((i) => {
@@ -270,9 +286,80 @@ function sheetDetailHtml() {
             ? `<button class="btn danger" data-action="clear-slot" data-day="${picker.day}" data-slot="${picker.slot}">Retirer du créneau</button>`
             : ""
         }
+        ${r.custom ? `<button class="btn danger" data-action="delete-custom">Supprimer du catalogue</button>` : ""}
         <button class="btn primary" data-action="confirm-pick">${already ? "Mettre à jour" : `Ajouter au ${slotLabel}`}</button>
       </div>
     </div>`;
+}
+
+function unitOptions(sel) {
+  return UNIT_OPTIONS.map(
+    (u) => `<option value="${esc(u)}" ${u === sel ? "selected" : ""}>${esc(u)}</option>`
+  ).join("");
+}
+
+function aisleOptions(sel) {
+  return AISLE_ORDER.map(
+    (a) => `<option value="${esc(a)}" ${a === sel ? "selected" : ""}>${esc(a)}</option>`
+  ).join("");
+}
+
+function customIngsHtml() {
+  const ings = picker.form.ingredients;
+  if (ings.length === 0)
+    return `<p class="hint">Aucun ingrédient — cliquez « ✨ Suggérer » ou ajoutez-les un par un.</p>`;
+  return ings
+    .map(
+      (ing, i) => `
+    <div class="ing-row">
+      <input type="text" data-cf data-idx="${i}" data-field="name" placeholder="Ingrédient" value="${esc(ing.name)}" autocomplete="off">
+      <input type="number" min="0" step="any" data-cf data-idx="${i}" data-field="qty" placeholder="Qté" value="${esc(ing.qty)}">
+      <select data-cf data-idx="${i}" data-field="unit" aria-label="Unité">${unitOptions(ing.unit)}</select>
+      <button type="button" class="icon-btn del-ing" data-action="del-ing" data-idx="${i}" aria-label="Supprimer la ligne">✕</button>
+      <select class="ing-aisle" data-cf data-idx="${i}" data-field="aisle" aria-label="Rayon">${aisleOptions(ing.aisle)}</select>
+    </div>`
+    )
+    .join("");
+}
+
+function customFormHtml() {
+  const f = picker.form;
+  return `
+  <div class="custom-form">
+    <label class="field"><span>Nom du plat</span>
+      <input type="text" data-cf data-field="name" placeholder="Ex. Soupe de potimarron" value="${esc(f.name)}" autocomplete="off">
+    </label>
+    <div class="field-row">
+      <label class="field"><span>Temps (min)</span>
+        <input type="number" min="1" max="600" data-cf data-field="time" value="${esc(f.time)}">
+      </label>
+      <label class="field"><span>Portions</span>
+        <input type="number" min="1" max="12" data-cf data-field="servings" value="${esc(f.servings)}">
+      </label>
+    </div>
+    <div class="ings-head">
+      <h3>Ingrédients</h3>
+      <button type="button" class="chip" data-action="suggest-ings">✨ Suggérer</button>
+    </div>
+    <div id="custom-ings">${customIngsHtml()}</div>
+    <button type="button" class="btn ghost add-ing" data-action="add-ing">＋ Ajouter un ingrédient</button>
+    <p class="hint">Les ingrédients sont proposés automatiquement depuis la base locale selon le nom du plat ; modifiez-les librement.</p>
+    <div class="detail-actions">
+      <button type="button" class="btn ghost" data-action="sheet-back">Annuler</button>
+      <button type="button" class="btn primary" data-action="save-custom">Ajouter le plat</button>
+    </div>
+  </div>`;
+}
+
+function maybeAutoSuggest() {
+  if (!picker || picker.view !== "custom") return;
+  if (picker.form.ingredients.length > 0) return;
+  const s = suggestIngredients(picker.form.name);
+  if (s.length > 0) {
+    picker.form.ingredients = s;
+    const c = $("#custom-ings");
+    if (c) c.innerHTML = customIngsHtml();
+  }
 }
 
 function renderSheet() {
@@ -283,15 +370,23 @@ function renderSheet() {
     document.body.classList.remove("sheet-open");
     return;
   }
+  if (picker.view === "detail" && !recipeById(picker.recipeId)) picker.view = "list";
   const dayLabel = DAYS.find((d) => d.id === picker.day).label;
   const slotLabel = SLOTS.find((s) => s.id === picker.slot).label;
-  $("#sheet-back").hidden = picker.view !== "detail";
+  $("#sheet-back").hidden = picker.view === "list";
   $("#sheet-title").textContent =
     picker.view === "detail"
-      ? recipesById[picker.recipeId].name
-      : `${dayLabel} · ${slotLabel}`;
+      ? recipeById(picker.recipeId).name
+      : picker.view === "custom"
+        ? "Nouveau plat"
+        : `${dayLabel} · ${slotLabel}`;
   $("#sheet-body").innerHTML =
-    picker.view === "list" ? sheetListHtml() : sheetDetailHtml();
+    picker.view === "list"
+      ? sheetListHtml()
+      : picker.view === "custom"
+        ? customFormHtml()
+        : sheetDetailHtml();
+  $("#sheet-body").scrollTop = 0;
 }
 
 /* ---------- Divers ---------- */
@@ -352,6 +447,81 @@ document.addEventListener("click", (e) => {
         renderSheet();
       }
       break;
+    case "open-custom":
+      picker.view = "custom";
+      picker.form = { name: "", time: 30, servings: 4, ingredients: [] };
+      renderSheet();
+      break;
+    case "suggest-ings": {
+      const s = suggestIngredients(picker.form.name);
+      if (s.length === 0) toast("Aucun ingrédient connu pour ce nom — saisissez-les manuellement");
+      else {
+        picker.form.ingredients = s;
+        $("#custom-ings").innerHTML = customIngsHtml();
+      }
+      break;
+    }
+    case "add-ing":
+      picker.form.ingredients.push({ name: "", qty: "", unit: "g", aisle: AISLE_ORDER[0] });
+      $("#custom-ings").innerHTML = customIngsHtml();
+      break;
+    case "del-ing":
+      picker.form.ingredients.splice(Number(el.dataset.idx), 1);
+      $("#custom-ings").innerHTML = customIngsHtml();
+      break;
+    case "save-custom": {
+      const f = picker.form;
+      const name = (f.name || "").trim();
+      if (!name) {
+        toast("Indiquez un nom de plat");
+        return;
+      }
+      const ings = (f.ingredients || [])
+        .map((i) => ({
+          name: (i.name || "").trim(),
+          qty: Number(i.qty),
+          unit: i.unit,
+          aisle: i.aisle,
+        }))
+        .filter((i) => i.name && Number.isFinite(i.qty) && i.qty > 0);
+      if (ings.length === 0) {
+        toast("Ajoutez au moins un ingrédient (nom + quantité)");
+        return;
+      }
+      const recipe = {
+        id: "custom-" + Date.now(),
+        name,
+        category: "Personnalisé",
+        time: Math.min(600, Math.max(1, Math.round(Number(f.time) || 30))),
+        servings: Math.min(12, Math.max(1, Math.round(Number(f.servings) || 4))),
+        ingredients: ings,
+        custom: true,
+      };
+      state.customRecipes = { ...(state.customRecipes || {}), [recipe.id]: recipe };
+      persist();
+      picker.view = "detail";
+      picker.recipeId = recipe.id;
+      picker.servings = recipe.servings;
+      renderSheet();
+      render();
+      toast("Plat ajouté au catalogue ✅");
+      break;
+    }
+    case "delete-custom": {
+      const id = picker.recipeId;
+      if (confirm("Supprimer ce plat du catalogue ?")) {
+        if (state.customRecipes) delete state.customRecipes[id];
+        for (const k of Object.keys(state.slots)) {
+          if (state.slots[k] && state.slots[k].recipeId === id) delete state.slots[k];
+        }
+        persist();
+        render();
+        picker.view = "list";
+        renderSheet();
+        toast("Plat supprimé du catalogue");
+      }
+      break;
+    }
     case "nav":
       state.view = el.dataset.view;
       persist();
@@ -422,6 +592,25 @@ document.addEventListener("input", (e) => {
   if (e.target.id === "sheet-search" && picker && picker.view === "list") {
     picker.search = e.target.value;
     $("#recipe-list").innerHTML = recipeListHtml(filteredRecipes());
+    return;
+  }
+  const cf = e.target.closest("[data-cf]");
+  if (cf && picker && picker.view === "custom") {
+    const field = cf.dataset.field;
+    const idx = cf.dataset.idx;
+    if (idx === undefined) {
+      picker.form[field] = cf.value;
+      if (field === "name") maybeAutoSuggest();
+    } else {
+      picker.form.ingredients[Number(idx)][field] = cf.value;
+    }
+  }
+});
+
+document.addEventListener("change", (e) => {
+  const cf = e.target.closest("[data-cf]");
+  if (cf && picker && picker.view === "custom" && cf.dataset.idx !== undefined) {
+    picker.form.ingredients[Number(cf.dataset.idx)][cf.dataset.field] = cf.value;
   }
 });
 

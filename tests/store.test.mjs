@@ -10,22 +10,39 @@ globalThis.localStorage = {
 
 const { loadState, saveState } = await import("../js/store.js");
 
-test("saveState/loadState : aller-retour via localStorage", async () => {
+test("saveState/loadState : aller-retour via localStorage (dont plats perso)", async () => {
   const state = {
     slots: { "lundi-midi": { recipeId: "poulet-roti", servings: 4 } },
     checked: { "sel|g": true },
+    customRecipes: {
+      "custom-1": {
+        id: "custom-1",
+        name: "Ma soupe maison",
+        category: "Personnalisé",
+        time: 30,
+        servings: 2,
+        ingredients: [{ name: "Potimarron", qty: 800, unit: "g", aisle: "Fruits & Légumes" }],
+        custom: true,
+      },
+    },
   };
   saveState(state);
   const loaded = await loadState();
   assert.deepEqual(loaded.slots, state.slots);
   assert.deepEqual(loaded.checked, state.checked);
+  assert.deepEqual(loaded.customRecipes, state.customRecipes);
   assert.equal(loaded.view, "planning");
 });
 
 test("loadState sans stockage retourne un état vide propre", async () => {
   mem.clear();
   const loaded = await loadState();
-  assert.deepEqual(loaded, { view: "planning", slots: {}, checked: {} });
+  assert.deepEqual(loaded, {
+    view: "planning",
+    slots: {},
+    checked: {},
+    customRecipes: {},
+  });
 });
 
 test("saveState ne lève pas si localStorage est indisponible", () => {
