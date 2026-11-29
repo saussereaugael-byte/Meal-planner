@@ -55,7 +55,14 @@ async function idbWrite(data) {
   });
 }
 
-const EMPTY = { view: "planning", slots: {}, checked: {}, customRecipes: {}, apiKey: "" };
+const EMPTY = {
+  view: "planning",
+  slots: {},
+  checked: {},
+  customRecipes: {},
+  apiKey: "",
+  shoppingDay: "samedi",
+};
 
 export async function loadState() {
   const local = readLocal();
@@ -75,6 +82,7 @@ export function saveState(state) {
     checked: state.checked,
     customRecipes: state.customRecipes || {},
     apiKey: state.apiKey || "",
+    shoppingDay: state.shoppingDay || "samedi",
   };
   writeLocal(data);
   idbWrite(data).catch(() => {});

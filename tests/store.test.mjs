@@ -25,13 +25,26 @@ test("saveState/loadState : aller-retour via localStorage (dont plats perso)", a
         custom: true,
       },
     },
+    shoppingDay: "mercredi",
   };
   saveState(state);
   const loaded = await loadState();
   assert.deepEqual(loaded.slots, state.slots);
   assert.deepEqual(loaded.checked, state.checked);
   assert.deepEqual(loaded.customRecipes, state.customRecipes);
+  assert.equal(loaded.shoppingDay, "mercredi");
   assert.equal(loaded.view, "planning");
+});
+
+test("loadState applique samedi comme jour de courses par défaut (état ancien sans shoppingDay)", async () => {
+  mem.clear();
+  mem.set(
+    "menu-de-la-semaine:v1",
+    JSON.stringify({ slots: { "lundi-midi": { recipeId: "x", servings: 2 } }, checked: {} })
+  );
+  const loaded = await loadState();
+  assert.equal(loaded.shoppingDay, "samedi");
+  assert.deepEqual(loaded.slots, { "lundi-midi": { recipeId: "x", servings: 2 } });
 });
 
 test("loadState sans stockage retourne un état vide propre", async () => {
@@ -43,6 +56,7 @@ test("loadState sans stockage retourne un état vide propre", async () => {
     checked: {},
     customRecipes: {},
     apiKey: "",
+    shoppingDay: "samedi",
   });
 });
 

@@ -5,6 +5,7 @@ Application de préparation de repas : choisissez vos plats pour la semaine (mid
 ## Fonctionnalités
 
 - **Planning hebdomadaire** : 7 jours × 2 créneaux (midi / soir).
+- **Jour des courses personnalisable** : le sélecteur « 🛒 Courses le … » du planning choisit le jour des courses (samedi par défaut) ; les jours planifiés s'ordonnent à partir de ce jour (samedi → vendredi par défaut) et l'onglet Courses rappelle le jour choisi. Réglage persisté localement.
 - **Catalogue de 21 plats** avec recherche et filtres par catégorie (volaille, bœuf, poisson, végétarien…), temps de préparation et nombre de portions réglable (les quantités d'ingrédients s'ajustent).
 - **Plats personnalisés** : bouton « ＋ Créer un plat personnalisé » dans la sélection. Deux sens de suggestion :
   - **Ingrédients → plat** : saisissez un ou plusieurs ingrédients dispos (séparés par des virgules) puis « 🍳 Proposer » — l'API Mistral propose un plat (prompt inversé), sinon le meilleur plat du catalogue local est proposé (`bestLocalDish`) ; le nom (et les ingrédients) sont pré-remplis.
@@ -52,6 +53,7 @@ meal-planner/
 ├── css/style.css               # styles mobile-first
 ├── js/
 │   ├── app.js                  # interface (planning, sélecteur, courses)
+│   ├── days.js                 # jours de la semaine + ordre du planning selon le jour de courses
 │   ├── shopping.js             # logique pure : agrégation de la liste de courses
 │   ├── store.js                # persistance localStorage
 │   └── data/recipes.js         # catalogue des plats et ingrédients

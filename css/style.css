@@ -90,7 +90,31 @@ body {
 
 /* ---------- Planning ---------- */
 
-.week-actions { display: flex; justify-content: flex-end; margin: 6px 0 10px; }
+.week-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 6px 0 10px;
+}
+.shopping-day {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.shopping-day select {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
 
 .day-card {
   background: var(--card);
@@ -185,6 +209,7 @@ body {
   transition: width 0.25s ease;
 }
 .progress-label { margin: 8px 0 10px; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+.shopping-day-label { margin: -6px 0 10px; color: var(--primary-dark); font-size: 0.85rem; font-weight: 700; }
 .shopping-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .aisle {

@@ -11,21 +11,25 @@ import {
   listToText,
 } from "./shopping.js";
 import { loadState, saveState } from "./store.js";
+import { DAYS, DEFAULT_SHOPPING_DAY, orderDays } from "./days.js";
 
-const DAYS = [
-  { id: "lundi", label: "Lundi" },
-  { id: "mardi", label: "Mardi" },
-  { id: "mercredi", label: "Mercredi" },
-  { id: "jeudi", label: "Jeudi" },
-  { id: "vendredi", label: "Vendredi" },
-  { id: "samedi", label: "Samedi" },
-  { id: "dimanche", label: "Dimanche" },
-];
 const SLOTS = [
   { id: "midi", label: "Midi" },
   { id: "soir", label: "Soir" },
 ];
 const slotKey = (d, s) => `${d}-${s}`;
+
+function shoppingDayId() {
+  return DAYS.some((d) => d.id === state.shoppingDay)
+    ? state.shoppingDay
+    : DEFAULT_SHOPPING_DAY;
+}
+
+function shoppingDayLabel() {
+  const d = DAYS.find((x) => x.id === shoppingDayId());
+  return d ? d.label : "";
+}
+
 const UNIT_OPTIONS = ["g", "kg", "ml", "cl", "l", "c. à soupe", "c. à café", ...COUNT_UNITS];
 
 function allRecipes() {
@@ -38,7 +42,14 @@ function categories() {
   return ["Toutes", ...new Set(allRecipes().map((r) => r.category))];
 }
 
-let state = { view: "planning", slots: {}, checked: {}, customRecipes: {}, apiKey: "" };
+let state = {
+  view: "planning",
+  slots: {},
+  checked: {},
+  customRecipes: {},
+  apiKey: "",
+  shoppingDay: DEFAULT_SHOPPING_DAY,
+};
 let picker = null;
 let recipeSel = null;
 const stepsCache = {};
@@ -234,7 +245,7 @@ function renderRecipe() {
 
 function renderPlanning() {
   const root = $("#view-planning");
-  const daysHtml = DAYS.map((d) => {
+  const daysHtml = orderDays(DAYS, shoppingDayId()).map((d) => {
     const slotsHtml = SLOTS.map((s) => {
       const k = slotKey(d.id, s.id);
       const sel = state.slots[k];
@@ -252,8 +263,16 @@ function renderPlanning() {
     }).join("");
     return `<div class="day-card"><h2>${d.label}</h2>${slotsHtml}</div>`;
   }).join("");
+  const dayOptions = DAYS.map(
+    (d) =>
+      `<option value="${d.id}" ${d.id === shoppingDayId() ? "selected" : ""}>${d.label}</option>`
+  ).join("");
   root.innerHTML = `
     <div class="week-actions">
+      <label class="shopping-day">
+        <span>🛒 Courses le</span>
+        <select data-action="set-shopping-day" aria-label="Jour des courses">${dayOptions}</select>
+      </label>
       <button class="btn ghost" data-action="reset-week">↺ Réinitialiser la semaine</button>
     </div>
     ${daysHtml}`;
@@ -299,6 +318,7 @@ function renderShopping() {
     <div class="shopping-head">
       <div class="progress"><div class="progress-bar" style="width:${pct}%"></div></div>
       <p class="progress-label">${done}/${total} articles cochés</p>
+      <p class="shopping-day-label">🛒 Courses le ${shoppingDayLabel().toLowerCase()}</p>
       <div class="shopping-actions">
         <button class="btn primary" data-action="copy-list">📋 Copier la liste</button>
         <button class="btn ghost" data-action="uncheck-all">Tout décocher</button>
@@ -859,6 +879,18 @@ document.addEventListener("input", (e) => {
 });
 
 document.addEventListener("change", (e) => {
+  const actEl = e.target.closest("[data-action]");
+  const action = actEl ? actEl.dataset.action : null;
+  if (action === "set-shopping-day") {
+    const d = DAYS.find((x) => x.id === actEl.value);
+    if (d) {
+      state.shoppingDay = d.id;
+      persist();
+      render();
+      toast(`🛒 Courses le ${d.label.toLowerCase()}`);
+    }
+    return;
+  }
   const cf = e.target.closest("[data-cf]");
   if (!cf || !picker || picker.view !== "custom") return;
   const field = cf.dataset.field;
